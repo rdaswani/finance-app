@@ -5,23 +5,27 @@ import { collection, addDoc, getDocs } from "firebase/firestore";
 
 export default function AccountsPage() {
   const [darkMode, setDarkMode] = useState(true);
-
   const [showAddAccount, setShowAddAccount] = useState(false);
   const [showAddBalance, setShowAddBalance] = useState(false);
 
   const [accounts, setAccounts] = useState([]);
+  const [balances, setBalances] = useState([]);
+
   const [name, setName] = useState("");
   const [type, setType] = useState("Current");
   const [selectedAccount, setSelectedAccount] = useState("");
   const [amount, setAmount] = useState("");
-  const [balances, setBalances] = useState([]);
-  const [notes, setNotes] = useState("");
 
   const getTime = (date) => {
     if (!date) return 0;
     if (date.seconds) return date.seconds;
     return new Date(date).getTime();
   };
+
+  useEffect(() => {
+    fetchAccounts();
+    fetchBalances();
+  }, []);
 
   const fetchAccounts = async () => {
     const snapshot = await getDocs(collection(db, "accounts"));
@@ -33,28 +37,16 @@ export default function AccountsPage() {
     setBalances(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
   };
 
-  useEffect(() => {
-    fetchAccounts();
-    fetchBalances();
-  }, []);
-
   const addAccount = async () => {
-    if (accounts.some((acc) => acc.name === name)) {
-      alert("Account name must be unique");
-      return;
-    }
-
     if (!name) return;
 
     await addDoc(collection(db, "accounts"), {
       name,
       type,
-      notes,
       createdAt: new Date(),
     });
 
     setName("");
-    setNotes("");
     fetchAccounts();
   };
 
@@ -69,7 +61,6 @@ export default function AccountsPage() {
 
     fetchBalances();
     setAmount("");
-    setSelectedAccount("");
   };
 
   const calculateNetWorth = () => {
@@ -77,7 +68,7 @@ export default function AccountsPage() {
 
     accounts.forEach((acc) => {
       const accountBalances = balances.filter(
-        (b) => String(b.accountId) === String(acc.id)
+        (b) => b.accountId === acc.id
       );
 
       let latest = null;
@@ -96,112 +87,72 @@ export default function AccountsPage() {
 
   return (
     <div className={darkMode ? "app" : "app light"}>
-      
-      {/* HEADER */}
-      <header className="header">
-        <div className="logo">
-          <div className="logo-mark">W</div>
-          <div className="logo-text">WealthVault</div>
+
+      {/* SIDEBAR */}
+      <div className="sidebar">
+        <div className="logo">WealthVault</div>
+        <div className="nav-link">Dashboard</div>
+        <div className="nav-link active">Accounts</div>
+      </div>
+
+      {/* CONTENT */}
+      <div className="content">
+
+        {/* HEADER */}
+        <div className="header">
+          <button onClick={() => setDarkMode(!darkMode)}>
+            {darkMode ? "☀️" : "🌙"}
+          </button>
         </div>
-
-        <button onClick={() => setDarkMode(!darkMode)} className="theme-toggle">
-          {darkMode ? "☀️" : "🌙"}
-        </button>
-      </header>
-
-      {/* NAV */}
-      <nav className="nav">
-        <button className="nav-item">Dashboard</button>
-        <button className="nav-item active">Accounts</button>
-      </nav>
-
-      <main>
 
         {/* HERO */}
         <div className="hero">
-          <div className="hero-label">Total Net Worth</div>
-          <div className="hero-value">£{calculateNetWorth()}</div>
-          <div className="hero-sub">
-            {accounts.length} accounts tracked
-          </div>
+          <div>Total Net Worth</div>
+          <h1>£{calculateNetWorth()}</h1>
         </div>
 
-        {/* ACTION BAR */}
-        <div className="action-bar">
+        {/* ACTIONS */}
+        <div className="actions">
           <button onClick={() => setShowAddAccount(!showAddAccount)}>
-            + Add Account
+            + Account
           </button>
-
           <button onClick={() => setShowAddBalance(!showAddBalance)}>
-            + Add Balance
+            + Balance
           </button>
         </div>
 
-        {/* ADD ACCOUNT */}
+        {/* FORMS */}
         {showAddAccount && (
-          <div className="card">
-            <h3>Add Account</h3>
-
-            <input
-              placeholder="Account Name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-
+          <div className="form">
+            <input placeholder="Account Name" value={name} onChange={(e) => setName(e.target.value)} />
             <select value={type} onChange={(e) => setType(e.target.value)}>
               <option>Current</option>
               <option>Savings</option>
               <option>ISA</option>
-              <option>Pension</option>
-              <option>Investment</option>
-              <option>Other</option>
             </select>
-
-            <textarea
-              placeholder="Notes (optional)"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-
             <button onClick={addAccount}>Save</button>
           </div>
         )}
 
-        {/* ADD BALANCE */}
         {showAddBalance && (
-          <div className="card">
-            <h3>Add Balance</h3>
-
-            <select
-              value={selectedAccount}
-              onChange={(e) => setSelectedAccount(e.target.value)}
-            >
+          <div className="form">
+            <select value={selectedAccount} onChange={(e) => setSelectedAccount(e.target.value)}>
               <option value="">Select Account</option>
-              {accounts.map((acc) => (
-                <option key={acc.id} value={acc.id}>
-                  {acc.name} — {acc.type}
-                </option>
+              {accounts.map(acc => (
+                <option key={acc.id} value={acc.id}>{acc.name}</option>
               ))}
             </select>
 
-            <input
-              type="number"
-              placeholder="Amount"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
-
+            <input type="number" placeholder="Amount" value={amount} onChange={(e) => setAmount(e.target.value)} />
             <button onClick={addBalance}>Save</button>
           </div>
         )}
 
-        {/* ACCOUNTS */}
-        <div className="card">
-          <h3>Accounts</h3>
-
+        {/* GRID */}
+        <div className="grid">
           {accounts.map((acc) => {
             const accountBalances = balances.filter(
-              (b) => String(b.accountId) === String(acc.id)
+              (b) => b.accountId === acc.id
             );
 
             let latest = null;
@@ -213,20 +164,18 @@ export default function AccountsPage() {
             });
 
             return (
-              <div key={acc.id} className="account-item">
-                <div>
-                  <div className="account-name">{acc.name}</div>
-                  <div className="account-meta">{acc.type}</div>
-                </div>
-
-                <div className="account-balance">
+              <div key={acc.id} className="card">
+                <h3>{acc.name}</h3>
+                <div>{acc.type}</div>
+                <div className="balance">
                   £{latest ? latest.amount : 0}
                 </div>
               </div>
             );
           })}
         </div>
-      </main>
+
+      </div>
     </div>
   );
 }
