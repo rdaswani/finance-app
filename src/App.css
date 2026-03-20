@@ -36,3 +36,9 @@
     transform: rotate(360deg);
   }
 }
+.form-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr auto;
+  gap: 10px;
+  align-items: center;
+}
